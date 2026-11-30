@@ -11,5 +11,6 @@
 !/tests/ 
 !/scripts/ 
 !/config/ 
+!/.wakatime-project
 *.py[cod]
 __pycache__/
