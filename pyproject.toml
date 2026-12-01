@@ -11,6 +11,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13"
 classifiers = ["Private :: Do Not Upload"] # guard against accidental PyPI upload
 dependencies = [
+    "polars>=2.2.0",
     "pydantic>=2.14.3",
 ]
 
