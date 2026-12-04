@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from rebalance.collect import (
+from rebalance.logger.collect import (
     AlreadyRunningError,
     acquire_lock,
     append_member,
@@ -21,7 +21,7 @@ from rebalance.collect import (
 CHILD = """
 import sys, time
 from pathlib import Path
-from rebalance.collect import acquire_lock
+from rebalance.logger.collect import acquire_lock
 
 with acquire_lock(Path(sys.argv[1])):
     print("locked", flush=True)

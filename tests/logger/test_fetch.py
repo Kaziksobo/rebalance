@@ -4,7 +4,7 @@ from collections.abc import Callable
 import pytest
 from conftest import FakeServer
 
-from rebalance.collect import MASK, USER_AGENT, FetchResult, fetch
+from rebalance.logger.collect import MASK, USER_AGENT, FetchResult, fetch
 
 KEY = "TESTKEY123"
 

@@ -3,7 +3,7 @@ from collections.abc import Callable
 
 import pytest
 
-from rebalance.collect import (
+from rebalance.logger.collect import (
     CLOCK_FLOOR,
     CLOCK_RECHECK_S,
     EXIT_OK,
@@ -189,7 +189,7 @@ def test_run_status_write_failure_is_not_fatal(
     def failing_write(path: object, status: object) -> None:
         raise OSError("read-only")
 
-    monkeypatch.setattr("rebalance.collect.write_status", failing_write)
+    monkeypatch.setattr("rebalance.logger.collect.write_status", failing_write)
     fake = FakeTime(BASE + 17.5)
     poller = Poller(fake, [True, True])
 

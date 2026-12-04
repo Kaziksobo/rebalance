@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from rebalance.collect import Settings
+from rebalance.logger.collect import Settings
 
 TEST_KEY = "TESTKEY123"
 

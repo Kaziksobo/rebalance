@@ -2,7 +2,7 @@ from urllib.parse import quote
 
 import pytest
 
-from rebalance.collect import MASK, redact
+from rebalance.logger.collect import MASK, redact
 
 SPECIAL_KEY = "ab+c/d=e&f"
 ENCODED_SPECIAL_KEY = quote(SPECIAL_KEY, safe="")  # ab%2Bc%2Fd%3De%26f

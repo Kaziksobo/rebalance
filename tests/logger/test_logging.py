@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 
 import pytest
 
-from rebalance.collect import Settings, configure_logging
+from rebalance.logger.collect import Settings, configure_logging
 
 KEY = "TESTKEY123"
 

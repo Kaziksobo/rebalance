@@ -1,6 +1,6 @@
 import pytest
 
-from rebalance.collect import (
+from rebalance.logger.collect import (
     CLOCK_FLOOR,
     clock_plausible,
     first_tick,

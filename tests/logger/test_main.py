@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from rebalance.collect import (
+from rebalance.logger.collect import (
     EXIT_CONFIG,
     EXIT_OK,
     EXIT_RUNNING,

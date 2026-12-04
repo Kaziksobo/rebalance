@@ -8,7 +8,7 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 
-from rebalance.collect import (
+from rebalance.logger.collect import (
     DeadlineExceededError,
     build_record,
     day_path,

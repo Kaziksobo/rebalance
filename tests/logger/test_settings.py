@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from rebalance.collect import (
+from rebalance.logger.collect import (
     ConfigError,
     Settings,
     find_env_file,

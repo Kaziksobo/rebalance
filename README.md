@@ -32,7 +32,7 @@ The headline measure is the share of *observed* trips served. Failed trips leave
 
 | Component | State |
 |---|---|
-| Live-feed logger (`src/rebalance/collect.py`) | Built, tested and deployed on a Raspberry Pi; collecting since 8 November 2026. 24-hour acceptance run still to complete |
+| Live-feed logger (`src/rebalance/logger/collect.py`) | Built, tested and deployed on a Raspberry Pi; collecting since 8 November 2026. 24-hour acceptance run still to complete |
 | Log backup and checking scripts | Designed, not yet written |
 | Trip-data manifest, ingestion and cleaning | Next |
 | Inventory and bike-chain reconstruction | Planned |
@@ -44,7 +44,7 @@ The headline measure is the share of *observed* trips served. Failed trips leave
 
 | Path | Purpose |
 |---|---|
-| `src/rebalance/` | The package. `collect.py` is the live-feed logger |
+| `src/rebalance/` | The package. `logger/` is the live-feed logger (`collect.py`) |
 | `tests/` | Test suite (pytest) |
 | `scripts/` | One-off checks and operations tooling, never imported by the package |
 | `config/` | Cost and operating parameters, kept out of the code so results are easy to reproduce and vary |
@@ -68,8 +68,8 @@ A free key is available from the [TfL API portal](https://api-portal.tfl.gov.uk)
 The logger polls the TfL BikePoint feed once a minute and appends each raw response to a gzipped JSON-lines file per UTC day under `data/live/`. It uses only the standard library so that it can run on its own on a small always-on machine.
 
 ```powershell
-uv run python src/rebalance/collect.py --once   # one poll, then exit
-uv run python src/rebalance/collect.py          # poll continuously
+uv run python src/rebalance/logger/collect.py --once   # one poll, then exit
+uv run python src/rebalance/logger/collect.py          # poll continuously
 ```
 
 Design points:

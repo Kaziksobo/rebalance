@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from rebalance.collect import API_URL, FetchResult, Settings, poll_once
+from rebalance.logger.collect import API_URL, FetchResult, Settings, poll_once
 
 KEY = "TESTKEY123"
 
