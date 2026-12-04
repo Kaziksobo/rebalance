@@ -18,7 +18,7 @@ Plan columns (one row per line on the chart):
 Dependencies are finish-to-start: a row must start after everything it depends
 on has finished, or the script prints the errors and exits with status 1.
 
-Run from the project root.
+Run from any directory: default paths are resolved from the project root.
 
     Proposal figure (solid bars):
         uv run python scripts/make_gantt.py
@@ -27,15 +27,17 @@ Run from the project root.
         uv run python scripts/make_gantt.py --progress
 
     --progress compares plan.csv with baseline.csv, marks today, and saves
-    outputs/gantt_<today>.png. To draw it as of another day, add --asof YYYY-MM-DD.
+    outputs/gantt/gantt_<today>.png. To draw it as of another day, add
+    --asof YYYY-MM-DD.
 
     Options:
         --progress                  compare with the baseline and mark today
         --asof YYYY-MM-DD           the date to mark as today (implies --progress)
         --plan PATH                 default config/gantt/plan.csv
         --baseline PATH             default config/gantt/baseline.csv
-        --out PATH                  default outputs/gantt_baseline.png, or
-                                    outputs/gantt_<date>.png when tracking progress
+        --out PATH                  default outputs/gantt/gantt_baseline.png,
+                                    or outputs/gantt/gantt_<date>.png when
+                                    tracking progress
         --page portrait|landscape   page shape (default portrait, for a full page)
         --arrows all|phase|none     which dependency arrows to draw (default all)
 
@@ -72,6 +74,8 @@ from matplotlib.axes import Axes
 from matplotlib.colors import to_rgb
 from matplotlib.patches import Patch
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from rebalance.paths import CONFIG, OUTPUTS
 
 Tier = Literal["Essential", "Desirable", "Optional", "Report", "Block"]
 Kind = Literal["task", "milestone", "ongoing", "block"]
@@ -582,9 +586,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--plan", type=Path, default=Path("config/gantt/plan.csv"))
+    parser.add_argument("--plan", type=Path, default=CONFIG / "gantt" / "plan.csv")
     parser.add_argument(
-        "--baseline", type=Path, default=Path("config/gantt/baseline.csv")
+        "--baseline", type=Path, default=CONFIG / "gantt" / "baseline.csv"
     )
     parser.add_argument("--out", type=Path)
     parser.add_argument("--progress", action="store_true")
@@ -602,8 +606,9 @@ def main() -> int:
     tracking = args.progress or args.asof is not None
     asof = (args.asof or date.today()) if tracking else None  # noqa: DTZ011  (local date wanted)
     baseline = load_plan(args.baseline) if tracking else None
-    out = args.out or Path(
-        f"outputs/gantt_{asof.isoformat() if asof else 'baseline'}.png"
+    out = (
+        args.out
+        or OUTPUTS / "gantt" / f"gantt_{asof.isoformat() if asof else 'baseline'}.png"
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     draw(plan, out, baseline, asof, args.page, args.arrows)

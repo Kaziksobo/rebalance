@@ -1,0 +1,10 @@
+"""Where things live in the repository, so scripts don't each work it out."""
+
+from pathlib import Path
+
+ROOT: Path = Path(__file__).resolve().parents[2]  # paths.py -> rebalance -> src -> repo
+CONFIG: Path = ROOT / "config"
+DATA: Path = ROOT / "data"
+RAW_TRIPS: Path = DATA / "raw" / "trips"
+PROCESSED: Path = DATA / "processed"
+OUTPUTS: Path = ROOT / "outputs"

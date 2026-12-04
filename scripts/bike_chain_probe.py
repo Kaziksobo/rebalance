@@ -6,6 +6,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
+from rebalance.paths import OUTPUTS, RAW_TRIPS
+
 type BikeId = str
 type StartTimeDiff = int
 type EndTimeDiff = int
@@ -83,9 +85,9 @@ DAY_GAP_LABELS = ("same day", "overnight", "two or more days")
 
 
 DATA_DIR_FROM_ARG = len(sys.argv) > 1
-DATA_DIR = Path(sys.argv[1]) if DATA_DIR_FROM_ARG else Path("data/raw/trips")
+DATA_DIR = Path(sys.argv[1]) if DATA_DIR_FROM_ARG else RAW_TRIPS
 START_DATETIME = datetime.fromisoformat("2026-02-01T00:00:00")
-OUTPUT_DIR = Path("outputs")
+OUTPUT_DIR = OUTPUTS / "chain_probe"
 
 data_files = sorted(DATA_DIR.glob("*.csv"))
 

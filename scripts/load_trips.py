@@ -1,14 +1,11 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
+from rebalance.paths import PROCESSED, RAW_TRIPS
 from rebalance.trips.loader import load_trips
 from rebalance.trips.schema import PerFileReportRow
 
-ROOT: Path = Path(__file__).resolve().parents[1]
-
-RAW_TRIPS: Path = ROOT / "data" / "raw" / "trips"
-PROCESSED_FOLDER: Path = ROOT / "data" / "processed"
-OUTPUT_PARQUET: Path = PROCESSED_FOLDER / "trips.parquet"
+OUTPUT_PARQUET: Path = PROCESSED / "trips.parquet"
 
 if __name__ == "__main__":
     folder = RAW_TRIPS
@@ -16,11 +13,11 @@ if __name__ == "__main__":
     trips_df.write_parquet(OUTPUT_PARQUET, compression="snappy")
 
     per_file_report_path = (
-        PROCESSED_FOLDER
+        PROCESSED
         / f"per_file_report_{datetime.now(tz=UTC).strftime('%Y-%m-%d_%H-%M-%S')}.csv"
     )
     changes_report_path = (
-        PROCESSED_FOLDER
+        PROCESSED
         / f"changes_report_{datetime.now(tz=UTC).strftime('%Y-%m-%d_%H-%M-%S')}.csv"
     )
 

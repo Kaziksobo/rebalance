@@ -3,8 +3,8 @@ import tomllib
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-ROOT: Path = Path(__file__).resolve().parents[1]
-RAW_TRIPS: Path = ROOT / "data" / "raw" / "trips"
+from rebalance.paths import RAW_TRIPS
+
 SOURCES: Path = RAW_TRIPS / "SOURCES.toml"
 BASE_URL = "https://cycling.data.tfl.gov.uk/usage-stats/"
 
