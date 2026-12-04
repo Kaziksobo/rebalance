@@ -33,7 +33,7 @@ The headline measure is the share of *observed* trips served. Failed trips leave
 | Component | State |
 |---|---|
 | Live-feed logger (`src/rebalance/logger/collect.py`) | Built, tested and deployed on a Raspberry Pi; collecting since 8 November 2026. 24-hour acceptance run still to complete |
-| Log backup and checking scripts | Designed, not yet written |
+| Log checking and backup scripts | Checker written; backup puller designed, not yet written |
 | Trip-data manifest, ingestion and cleaning | Next |
 | Inventory and bike-chain reconstruction | Planned |
 | Forecast ladder (including a PyTorch model) | Planned |
