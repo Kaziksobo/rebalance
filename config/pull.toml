@@ -1,0 +1,3 @@
+host = "logger-pi.local"
+pi_dir = "/home/kaziksobo/logger/data/live"
+onedrive_dir = 'C:\Users\kazik\OneDrive\bsc-project-logs'
