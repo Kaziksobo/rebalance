@@ -564,14 +564,25 @@ def copy_to_laptop(
     Returns:
         A "copied" result, or a "failed" one if scp or verification failed.
     """
-    config.local_dir.mkdir(parents=True, exist_ok=True)
     part = config.local_dir / (file.name + TEMP_SUFFIX)
-    part.unlink(missing_ok=True)
-
-    source = f"{config.host}:{config.pi_dir}/{file.name}"
-    outcome: RunOutcome = run(["scp", *SSH_OPTIONS, source, str(part)], SCP_TIMEOUT_S)
+    try:
+        config.local_dir.mkdir(parents=True, exist_ok=True)
+        part.unlink(missing_ok=True)  # stale .part from a crashed run
+        source = f"{config.host}:{config.pi_dir}/{file.name}"
+        outcome: RunOutcome = run(
+            ["scp", *SSH_OPTIONS, source, str(part)], SCP_TIMEOUT_S
+        )
+    except OSError as e:
+        with contextlib.suppress(OSError):
+            part.unlink(missing_ok=True)
+        return CopyResult(
+            outcome="failed",
+            gzip_error=None,
+            error=f"Failed to copy to laptop: {e}",
+        )
     if outcome.return_code != 0:
-        part.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            part.unlink(missing_ok=True)
         return CopyResult(
             outcome="failed",
             gzip_error=None,

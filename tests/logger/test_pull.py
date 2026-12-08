@@ -560,6 +560,34 @@ def test_copy_to_laptop_replaces_a_stale_part_file(tmp_path: Path) -> None:
     assert copy_to_laptop(config, run, GZ_FILE, GZ_SHA).outcome == "copied"
 
 
+def test_copy_to_laptop_fails_the_day_when_local_dir_is_a_file(tmp_path: Path) -> None:
+    config = dirs(tmp_path)
+    config.local_dir.write_bytes(b"a file where the folder should be")
+
+    def never_run(argv: list[str], timeout: float) -> RunOutcome:
+        raise AssertionError("scp must not run when the folder can't be made")
+
+    result = copy_to_laptop(config, never_run, GZ_FILE, GZ_SHA)
+
+    assert result.outcome == "failed"
+    assert result.error is not None
+    assert "Failed to copy to laptop" in result.error
+
+
+def test_copy_to_laptop_fails_the_day_when_the_runner_raises_oserror(
+    tmp_path: Path,
+) -> None:
+    config = dirs(tmp_path)
+
+    def broken(argv: list[str], timeout: float) -> RunOutcome:
+        raise OSError("boom")
+
+    result = copy_to_laptop(config, broken, GZ_FILE, GZ_SHA)
+
+    assert result == CopyResult("failed", None, "Failed to copy to laptop: boom")
+    assert not list(config.local_dir.glob("*.part"))
+
+
 # copy_to_onedrive tests
 def test_copy_to_onedrive_copies_the_laptop_file(tmp_path: Path) -> None:
     config = dirs(tmp_path)
