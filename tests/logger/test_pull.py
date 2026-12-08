@@ -509,17 +509,18 @@ def test_finish_copy_rejects_a_bad_copy_and_cleans_up(
     [GZ[:-5], b"not gzip at all", GZ[:10] + bytes([0xFF]) * (len(GZ) - 18) + GZ[-8:]],
     ids=["truncated", "not-gzip", "corrupt-body"],
 )
-def test_finish_copy_rejects_a_corrupt_gzip(tmp_path: Path, data: bytes) -> None:
+def test_finish_copy_keeps_a_corrupt_gzip(tmp_path: Path, data: bytes) -> None:
     part, final = tmp_path / (NAME_09 + TEMP_SUFFIX), tmp_path / NAME_09
     part.write_bytes(data)
     file = PiFile(NAME_09, len(data), 0)  # size and hash match, only the gzip is bad
 
     result = finish_copy(part, final, file, hashlib.sha256(data).hexdigest())
 
-    assert result.outcome == "failed"
+    assert result.outcome == "copied"
     assert result.gzip_error is not None
+    assert result.error is None
+    assert final.read_bytes() == data
     assert not part.exists()
-    assert not final.exists()
 
 
 # copy_to_laptop tests
@@ -836,14 +837,25 @@ def report(**overrides: Any) -> RunReport:
     return RunReport(**(fields | overrides))
 
 
-def day_result(laptop: Outcome = "copied", onedrive: Outcome = "copied") -> DayResult:
-    return DayResult(PLAN_DAY, laptop, onedrive, None, None)
+def day_result(
+    laptop: Outcome = "copied",
+    onedrive: Outcome = "copied",
+    gzip_error: str | None = None,
+) -> DayResult:
+    return DayResult(
+        day=PLAN_DAY,
+        laptop=laptop,
+        onedrive=onedrive,
+        gzip_error=gzip_error,
+        error=None,
+    )
 
 
 @pytest.mark.parametrize(
     ("run_report", "expected"),
     [
         (report(results=[day_result()]), EXIT_OK),
+        (report(results=[day_result(gzip_error="invalid gzip")]), EXIT_FAILED),
         (report(host_check="unreachable", pi_now=None), EXIT_UNREACHABLE),
         (report(host_check="ssh_failed", pi_now=None), EXIT_UNREACHABLE),
         (
@@ -858,6 +870,7 @@ def day_result(laptop: Outcome = "copied", onedrive: Outcome = "copied") -> DayR
     ],
     ids=[
         "ok",
+        "gzip_error",
         "unreachable",
         "ssh_failed",
         "laptop_failed",

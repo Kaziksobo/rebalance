@@ -87,10 +87,14 @@ def print_report(report: RunReport) -> None:
 
     copied_days = 0
     failed_days = 0
+    damaged_days = 0
     for result in report.results:
         line = f"{result.day}: laptop {result.laptop}, onedrive {result.onedrive}"
         if result.error:
             line += f" - {result.error}"
+        if result.gzip_error:
+            line += f" - gzip error: {result.gzip_error}"
+            damaged_days += 1
         print(line)
         if result.laptop == "copied" or result.onedrive == "copied":
             copied_days += 1
@@ -102,7 +106,7 @@ def print_report(report: RunReport) -> None:
     for warning in report.warnings:
         print(f"Warning: {warning}")
 
-    print(f"Copied {copied_days} day(s), {failed_days} failed")
+    print(f"Copied {copied_days} day(s), {failed_days} failed, {damaged_days} damaged")
 
 
 def main() -> int:

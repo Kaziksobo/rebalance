@@ -509,7 +509,11 @@ def remote_hash(config: Config, run: Runner, name: str) -> Hash:
 def finish_copy(
     part: Path, final: Path, file: PiFile, expected_sha256: str
 ) -> CopyResult:
-    """Verify a copied .part file and move it into place, or delete it on failure.
+    """Verify the temporary copy and move it into place.
+
+    Size or hash mismatches delete the temporary file and return a failed
+    result. Gzip validation errors are reported but do not prevent the copy
+    from being moved into place.
 
     Args:
         part: The temporary copy to verify.
@@ -535,19 +539,15 @@ def finish_copy(
             gzip_error=result.gzip_error,
             error=f"Hash mismatch: expected {expected_sha256}",
         )
+    gzip_error = None
     try:
         with gzip.open(part, "rb") as f:
             while f.read(HASH_CHUNK_SIZE):
                 pass
     except (OSError, EOFError, zlib.error) as e:
-        part.unlink(missing_ok=True)
-        return CopyResult(
-            outcome="failed",
-            gzip_error=str(e),
-            error=f"Gzip error: {e}",
-        )
+        gzip_error = str(e)
     part.replace(final)
-    return CopyResult(outcome="copied", gzip_error=None, error=None)
+    return CopyResult(outcome="copied", gzip_error=gzip_error, error=None)
 
 
 def copy_to_laptop(
@@ -741,7 +741,7 @@ def exit_code(report: RunReport) -> int:
     """Return an exit code for a run report, suitable for sys.exit().
 
     The exit code is 0 if the run was successful, 1 if there were warnings or failures,
-    and 2 if the Pi was unreachable.
+    including gzip errors, and 2 if the Pi was unreachable.
 
     Args:
         report (RunReport): The report to evaluate.
@@ -757,6 +757,8 @@ def exit_code(report: RunReport) -> int:
         result.laptop == "failed" or result.onedrive == "failed"
         for result in report.results
     ):
+        return EXIT_FAILED
+    if any(result.gzip_error is not None for result in report.results):
         return EXIT_FAILED
     if report.size_mismatches:
         return EXIT_FAILED
