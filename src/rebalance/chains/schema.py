@@ -109,28 +109,29 @@ BREAK_SCHEMA = pl.Schema(
 # last trip ended at that station at or before 00:00 on `day` and are not stale. A
 # bike stays at its last-seen station until its next trip starts, because the
 # overnight rebalancing move happens inside that break. Total bikes only; an
-# e-bike split could be added later. Bikes in transit at 00:00 are handled in the
-# inventory task.
+# e-bike split could be added later. bikes in transit at 00:00 aren't docked, so they
+# aren't counted, and they appear in the coverage as in_transit
 MIDNIGHT_INVENTORY_SCHEMA = pl.Schema(
     {"day": pl.Date, "station_id": pl.String, "bikes": pl.Int32}
 )
 
-# Provisional; set from the gap distribution in the inventory task.
+# Applies only to docked bikes. in_transit has no age limit.
 STALE_AFTER_DAYS = 30
 
 # Daily coverage: how the fleet seen in the window splits on day.
-# located: has a trip ending before day and its last trip is within
-#   STALE_AFTER_DAYS (the bikes in the inventory).
-# not_yet_seen: no trip had ended by that midnight. A mix of unused bikes and bikes
-#   TfL added later, which can't be told apart. Large early in the window (warm-up).
-# stale: seen before day, but last trip more than STALE_AFTER_DAYS ago.
-# Invariants: located + not_yet_seen + stale == n_bikes, and bikes_located equals the
-# sum of the inventory's bikes for that day.
-# One row per day, not per station: none of these bikes has a station.
+# located: the last trip to start before midnight ended by midnight, within
+# STALE_AFTER_DAYS.
+# in_transit: that trip ends after midnight. This includes lost or serviced bikes on
+# very long trips, by design.
+# not_yet_seen: no trip had started before that midnight.
+# stale: docked, but the last trip ended more than STALE_AFTER_DAYS ago.
+# The invariant is located + in_transit + not_yet_seen + stale == n_bikes, and
+# bikes_located equals the sum of the inventory's bikes for that day.
 DAILY_COVERAGE_SCHEMA = pl.Schema(
     {
         "day": pl.Date,
         "bikes_located": pl.Int32,
+        "bikes_in_transit": pl.Int32,
         "bikes_not_yet_seen": pl.Int32,
         "bikes_stale": pl.Int32,
     }
@@ -156,17 +157,21 @@ TRIP_LINK_SCHEMA = pl.Schema(
     }
 )
 
-BikeStatus = Literal["located", "stale", "not_yet_seen"]
+BikeStatus = Literal["located", "in_transit", "stale", "not_yet_seen"]
 BIKE_STATUS = pl.Enum(get_args(BikeStatus))
 
-# station_id is null for not_yet_seen bikes, and stale bikes are at their last-seen
-# station, as are located bikes.
+# station_id is null for not_yet_seen and in_transit. Located and stale bikes are at the
+# end station of their last trip.
+# last_trip_id is the last trip to start before that midnight. It is null only for
+# not_yet_seen, and it is non-null for in_transit, so the in-progress trip can be joined
+# back to trips.
 BIKE_POSITION_SCHEMA = pl.Schema(
     {
         "bike_id": pl.Int32,
         "day": pl.Date,
         "station_id": pl.String,
         "status": BIKE_STATUS,
+        "last_trip_id": pl.Int64,
     }
 )
 
