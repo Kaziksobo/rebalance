@@ -23,7 +23,7 @@ Run from any directory: default paths are resolved from the project root.
     Proposal figure (solid bars):
         uv run python scripts/make_gantt.py
 
-    Progress figure (run on Fridays, after editing plan.csv):
+    Progress figure (run on Sundays, after editing plan.csv):
         uv run python scripts/make_gantt.py --progress
 
     --progress compares plan.csv with baseline.csv, marks today, and saves
