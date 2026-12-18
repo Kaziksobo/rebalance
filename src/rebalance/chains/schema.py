@@ -116,7 +116,7 @@ MIDNIGHT_INVENTORY_SCHEMA = pl.Schema(
 )
 
 # Applies only to docked bikes. in_transit has no age limit.
-STALE_AFTER_DAYS = 30
+STALE_AFTER_DAYS = 22
 
 # Daily coverage: how the fleet seen in the window splits on day.
 # located: the last trip to start before midnight ended by midnight, within
