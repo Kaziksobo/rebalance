@@ -11,6 +11,7 @@ Each file goes through load_file() in this order:
     4. parse datetimes
     5. cast to TRIP_SCHEMA
     6. check for nulls, then check_times() for bad time ranges
+    7. fix_bike_model() relabels CLASSIC trips of known e-bikes as PBSC_EBIKE
 
 clean() runs on strings, before the cast, because the raw files contain empty
 end dates. Casting first would turn those into nulls and lose the original
@@ -39,6 +40,7 @@ from rebalance.trips.schema import (
     CLOCK_CHANGE_SECONDS,
     CLOCK_CHANGE_TOLERANCE_SECONDS,
     DATE_FORMATS,
+    MISLABELLED_EBIKE_IDS,
     RAW_COLUMNS,
     RAW_TO_TRIP,
     TRIP_SCHEMA,
@@ -46,6 +48,45 @@ from rebalance.trips.schema import (
 )
 
 STATION_COLUMNS = ("start_station_id", "end_station_id")
+
+
+def fix_bike_model(df: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Relabel CLASSIC trips of known e-bikes as PBSC_EBIKE.
+
+    The bikes in MISLABELLED_EBIKE_IDS are in the e-bike ID range but have some
+    trips labelled CLASSIC. The check is done after check_times(), so only rows
+    that are kept are relabelled and logged. The frame is already typed, and
+    bike_model keeps its enum dtype.
+
+    Args:
+        df (pl.DataFrame): DataFrame typed to TRIP_SCHEMA.
+
+    Returns:
+        pl.DataFrame: DataFrame with the same schema, with the models fixed.
+        pl.DataFrame: DataFrame containing the relabels, one row each.
+    """
+    model_dtype = TRIP_SCHEMA["bike_model"]
+    mislabelled = pl.col("bike_id").is_in(MISLABELLED_EBIKE_IDS) & (
+        pl.col("bike_model") == "CLASSIC"
+    )
+
+    changes_report = df.filter(mislabelled).select(
+        pl.col("trip_id").cast(pl.Int64),
+        pl.lit("bike_model").alias("column"),
+        pl.lit("CLASSIC").alias("old_value"),
+        pl.lit("PBSC_EBIKE").alias("new_value"),
+        pl.lit("relabelled").alias("action"),
+        pl.lit(None, dtype=pl.String).alias("reason"),
+    )
+
+    df = df.with_columns(
+        pl.when(mislabelled)
+        .then(pl.lit("PBSC_EBIKE").cast(model_dtype))
+        .otherwise(pl.col("bike_model"))
+        .alias("bike_model")
+    )
+
+    return df, changes_report
 
 
 def load_file(
@@ -61,7 +102,8 @@ def load_file(
     5. Cast to TRIP_SCHEMA
     6. Check for nulls in required columns
     7. Check that start_time <= end_time and duration > 0
-    8. Build changes report and per-file row
+    8. Relabel CLASSIC trips of known e-bikes as PBSC_EBIKE
+    9. Build changes report and per-file row
 
     Args:
         file_path (Path): Path to the CSV file to read.
@@ -124,7 +166,15 @@ def load_file(
         f"Schema mismatch after time checks for {file_path}"
     )
 
-    changes_report = pl.concat([changes_report, time_changes_report], rechunk=True)
+    cleaned_df, model_changes_report = fix_bike_model(cleaned_df)
+
+    assert cleaned_df.schema == TRIP_SCHEMA, (
+        f"Schema mismatch after bike model fix for {file_path}"
+    )
+
+    changes_report = pl.concat(
+        [changes_report, time_changes_report, model_changes_report], rechunk=True
+    )
 
     changes_report = (
         changes_report.with_columns(file_name=pl.lit(file_path.name))

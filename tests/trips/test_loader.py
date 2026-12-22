@@ -9,11 +9,18 @@ import pytest
 from rebalance.trips.loader import (
     check_times,
     clean,
+    fix_bike_model,
     known_station_ids,
     load_file,
     load_trips,
 )
-from rebalance.trips.schema import CHANGES_SCHEMA, RAW_COLUMNS, RAW_TO_TRIP, TRIP_SCHEMA
+from rebalance.trips.schema import (
+    CHANGES_SCHEMA,
+    MISLABELLED_EBIKE_IDS,
+    RAW_COLUMNS,
+    RAW_TO_TRIP,
+    TRIP_SCHEMA,
+)
 
 KNOWN = {"002680", "000004"}  # Known station IDs for testing purposes
 DEFAULT_ROW: dict[str, str] = {
@@ -262,6 +269,31 @@ def test_check_times_still_drops_start_after_end_not_explained_by_clock_change()
 
     assert kept.height == 0
     assert changes["reason"].to_list() == ["start_after_end"]
+
+
+# fix_bike_model tests
+def test_fix_bike_model_relabels_listed_bike_only() -> None:
+    listed_id = MISLABELLED_EBIKE_IDS[0]
+    df = _typed_df(
+        [
+            {"trip_id": 1, "bike_id": listed_id, "bike_model": "CLASSIC"},
+            {"trip_id": 2, "bike_id": 12345, "bike_model": "CLASSIC"},
+        ]
+    )
+
+    fixed, changes = fix_bike_model(df)
+
+    assert fixed.schema == TRIP_SCHEMA
+    assert fixed["bike_model"].to_list() == ["PBSC_EBIKE", "CLASSIC"]
+    assert changes.height == 1
+    assert changes.row(0, named=True) == {
+        "trip_id": 1,
+        "column": "bike_model",
+        "old_value": "CLASSIC",
+        "new_value": "PBSC_EBIKE",
+        "action": "relabelled",
+        "reason": None,
+    }
 
 
 # load_file

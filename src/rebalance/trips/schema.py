@@ -94,14 +94,14 @@ CHANGES_SCHEMA = pl.Schema(
     {
         "file_name": pl.String,
         "trip_id": pl.Int64,
-        "column": pl.Enum(["start_station_id", "end_station_id", "row"]),
+        "column": pl.Enum(["start_station_id", "end_station_id", "row", "bike_model"]),
         # old_value contains the value before the change. For row drops, the format
         # depends on the stage: all TRIP_SCHEMA columns joined by "|" (raw strings,
         # in TRIP_SCHEMA order) for station/missing-value drops, and
         # start|end|duration_ms for time drops.
         "old_value": pl.String,
         "new_value": pl.String,  # The repaired value, or null for drops.
-        "action": pl.Enum(["padded", "trimmed", "dropped"]),
+        "action": pl.Enum(["padded", "trimmed", "dropped", "relabelled"]),
         "reason": pl.Enum(
             [
                 "unknown_station_id",
@@ -111,6 +111,16 @@ CHANGES_SCHEMA = pl.Schema(
             ]
         ),  # Why a row was dropped, null for repairs
     }
+)
+
+# These six are in the e-bike ID range but have some trips labelled CLASSIC.
+MISLABELLED_EBIKE_IDS = (
+    62308,
+    62309,
+    62524,
+    62598,
+    62732,
+    62737,
 )
 
 
