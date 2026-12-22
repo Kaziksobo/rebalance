@@ -6,6 +6,7 @@ import pytest
 from rebalance.chains.inventory import (
     bike_positions,
     daily_coverage,
+    long_trip_bike_days,
     midnight_inventory,
 )
 from rebalance.chains.links import add_minutes
@@ -13,6 +14,7 @@ from rebalance.chains.schema import (
     BIKE_POSITION_SCHEMA,
     DAILY_COVERAGE_SCHEMA,
     EPOCH,
+    LONG_TRIP_REPORT_DAYS,
     MIDNIGHT_INVENTORY_SCHEMA,
 )
 from rebalance.trips.schema import TRIP_SCHEMA
@@ -589,3 +591,23 @@ def test_daily_coverage_located_matches_the_inventory(
     )
     for day, located in coverage.select("day", "bikes_located").iter_rows():
         assert located == inventory_by_day.get(day, 0)
+
+
+# long_trip_bike_days tests
+def test_long_trip_bike_days_keeps_only_days_after_a_long_trip() -> None:
+    long_minutes = LONG_TRIP_REPORT_DAYS * 1440
+    # Bike 1's trip is exactly the threshold, bike 2's is a minute under it.
+    # The function asserts TRIP_SCHEMA exactly, so drop the minute columns.
+    trips = make_trips(
+        [
+            (1, 1, 0, long_minutes, 9, 1),
+            (2, 2, 0, long_minutes - 1, 9, 2),
+        ]
+    ).select(TRIP_SCHEMA.names())
+    # Bike 1 is located on two days after its long trip, so days are counted, not
+    # bikes.
+    positions = make_positions(
+        [(1, 0, 1, "located"), (1, 1, 1, "located"), (2, 0, 2, "located")]
+    ).with_columns(last_trip_id=pl.Series([1, 1, 2], dtype=pl.Int64))
+
+    assert long_trip_bike_days(positions, trips) == 2

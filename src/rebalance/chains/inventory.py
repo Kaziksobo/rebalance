@@ -17,6 +17,7 @@ from rebalance.chains.schema import (
     BIKE_STATUS,
     DAILY_COVERAGE_SCHEMA,
     EPOCH,
+    LONG_TRIP_REPORT_DAYS,
     MIDNIGHT_INVENTORY_SCHEMA,
     STALE_AFTER_DAYS,
 )
@@ -160,3 +161,36 @@ def daily_coverage(positions: pl.DataFrame) -> pl.DataFrame:
         "Output coverage DataFrame does not match the expected schema"
     )
     return coverage
+
+
+def long_trip_bike_days(positions: pl.DataFrame, trips: pl.DataFrame) -> int:
+    """Find bike days with long trips.
+
+    The bike days are the days when a bike is located at midnight,
+    and the long trips are those with duration at least LONG_TRIP_REPORT_DAYS.
+
+    Args:
+        positions (pl.DataFrame): A DataFrame with the BIKE_POSITION_SCHEMA.
+        trips (pl.DataFrame): A DataFrame with the TRIP_SCHEMA.
+
+    Returns:
+        int: The number of bike days with long trips.
+    """
+    assert positions.schema == BIKE_POSITION_SCHEMA, (
+        "Input positions DataFrame does not match the expected schema"
+    )
+    assert trips.schema == TRIP_SCHEMA, (
+        "Input trips DataFrame does not match the expected schema"
+    )
+
+    located_positions = positions.filter(pl.col("status") == "located")
+
+    long_trip_bike_days = located_positions.join(
+        trips.filter(
+            pl.col("duration_ms") >= LONG_TRIP_REPORT_DAYS * 24 * 60 * 60 * 1000
+        ).select(pl.col("trip_id").alias("last_trip_id")),
+        on="last_trip_id",
+        how="semi",
+    )
+
+    return long_trip_bike_days.height

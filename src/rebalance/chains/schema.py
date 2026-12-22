@@ -71,6 +71,23 @@ class QualityReportRow(NamedTuple):
     breaks: int
 
 
+class ModelReportRow(NamedTuple):
+    """A row in the bike model report.
+
+    Attributes:
+        bike_model (str): The bike model.
+        gap_class (GapClass): The gap class.
+        pairs (int): The number of consecutive trip pairs in this gap class for
+            this bike model.
+        breaks (int): The number of breaks in this gap class for this bike model.
+    """
+
+    bike_model: str
+    gap_class: GapClass
+    pairs: int
+    breaks: int
+
+
 class SummaryReportRow(NamedTuple):
     """A row in the summary report.
 
@@ -117,6 +134,11 @@ MIDNIGHT_INVENTORY_SCHEMA = pl.Schema(
 
 # Applies only to docked bikes. in_transit has no age limit.
 STALE_AFTER_DAYS = 22
+
+# Trip length at which we count a bike's position as suspect in the quality report.
+# After a trip 30 days long, the recorded end station matches the next start only about
+# 15% of the time, against about 75% for comparable gaps.
+LONG_TRIP_REPORT_DAYS = 30
 
 # Daily coverage: how the fleet seen in the window splits on day.
 # located: the last trip to start before midnight ended by midnight, within

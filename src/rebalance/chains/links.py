@@ -15,6 +15,7 @@ from rebalance.chains.schema import (
     GAP_CLASS,
     PAIR_KIND,
     TRIP_LINK_SCHEMA,
+    ModelReportRow,
     QualityReportRow,
     SummaryReportRow,
 )
@@ -215,6 +216,35 @@ def quality_report(trip_links: pl.DataFrame) -> list[QualityReportRow]:
     return [
         QualityReportRow(gap_class, *counts.get(gap_class, (0, 0)))
         for gap_class in gap_classes
+    ]
+
+
+def model_report(trip_links: pl.DataFrame) -> list[ModelReportRow]:
+    """Build a model report from a DataFrame of trip links.
+
+    Args:
+        trip_links (pl.DataFrame): A DataFrame with the TRIP_LINK_SCHEMA.
+
+    Returns:
+        list[ModelReportRow]: A list of ModelReportRow named tuples.
+    """
+    assert trip_links.schema == TRIP_LINK_SCHEMA, (
+        "Input trip_links DataFrame does not match the expected schema"
+    )
+    # drop overlaps, count pairs and breaks.
+    counts = (
+        trip_links.filter(pl.col("pair_kind") != "overlap")
+        .group_by(["bike_model", "gap_class"])
+        .agg(
+            pairs=pl.len().cast(pl.Int32),
+            breaks=(pl.col("pair_kind") == "break").sum().cast(pl.Int32),
+        )
+        .sort(["bike_model", "gap_class"])
+    )
+
+    return [
+        ModelReportRow(bike_model, gap_class, pairs, breaks)
+        for bike_model, gap_class, pairs, breaks in counts.iter_rows()
     ]
 
 

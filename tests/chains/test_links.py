@@ -7,6 +7,7 @@ from rebalance.chains.links import (
     add_minutes,
     build_breaks,
     build_chains,
+    model_report,
     pair_trips,
     quality_report,
     summarise,
@@ -17,6 +18,7 @@ from rebalance.chains.schema import (
     EPOCH,
     TRIP_LINK_SCHEMA,
     GapClass,
+    ModelReportRow,
     QualityReportRow,
     SummaryReportRow,
 )
@@ -620,6 +622,32 @@ def test_quality_report_rows_are_plain_ints() -> None:
 
     assert all(isinstance(row, QualityReportRow) for row in report)
     assert all(type(row.pairs) is int and type(row.breaks) is int for row in report)
+
+
+def test_model_report_counts_pairs_and_breaks_per_model_and_class() -> None:
+    links = make_links(
+        [
+            (2, "consistent", "same_day"),
+            (3, "break", "same_day"),
+            (4, "overlap", None),  # ignored: not a pair in any gap class
+            (5, "break", "overnight"),
+            (6, "consistent", "overnight"),
+            (7, "consistent", "overnight"),
+        ]
+    ).with_columns(
+        bike_model=pl.Series(
+            ["CLASSIC"] * 3 + ["PBSC_EBIKE"] * 3,
+            dtype=TRIP_SCHEMA["bike_model"],
+        )
+    )
+
+    report = model_report(links)
+
+    assert report == [
+        ModelReportRow("CLASSIC", "same_day", 2, 1),
+        ModelReportRow("PBSC_EBIKE", "overnight", 3, 1),
+    ]
+    assert all(type(r.pairs) is int and type(r.breaks) is int for r in report)
 
 
 def test_quality_report_wrong_schema_raises() -> None:

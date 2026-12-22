@@ -11,18 +11,26 @@ import polars as pl
 from rebalance.chains.inventory import (
     bike_positions,
     daily_coverage,
+    long_trip_bike_days,
     midnight_inventory,
 )
 from rebalance.chains.links import (
     add_minutes,
     build_breaks,
     build_chains,
+    model_report,
     pair_trips,
     quality_report,
     summarise,
 )
-from rebalance.chains.schema import QualityReportRow, SummaryReportRow
+from rebalance.chains.schema import (
+    LONG_TRIP_REPORT_DAYS,
+    ModelReportRow,
+    QualityReportRow,
+    SummaryReportRow,
+)
 from rebalance.paths import OUTPUTS, PROCESSED
+from rebalance.trips.schema import TRIP_SCHEMA
 
 TRIPS_PARQUET: Path = PROCESSED / "trips.parquet"
 
@@ -50,7 +58,8 @@ def check_invariants(
     report: list[QualityReportRow],
     inventory: pl.DataFrame,
     coverage: pl.DataFrame,
-):
+    trips: pl.DataFrame,
+) -> list[tuple[str, bool]]:
     n_bikes = summary.n_bikes
 
     links_ok = links.height == summary.n_trips - n_bikes
@@ -75,12 +84,16 @@ def check_invariants(
     )
     located_ok = mismatches.is_empty()
 
+    models = trips.group_by("bike_id").agg(pl.col("bike_model").n_unique())
+    model_ok = bool((models["bike_model"] == 1).all())
+
     return [
         ("links == trips - bikes", links_ok),
         ("chains == bikes + breaks + overlaps", chains_ok),
         ("gap-class pairs == pairs - overlaps", pairs_ok),
         ("located + in_transit + not_yet_seen + stale == bikes, every day", fleet_ok),
         ("bikes_located == sum of inventory bikes, every day", located_ok),
+        ("one bike_model per bike", model_ok),
     ]
 
 
@@ -105,6 +118,9 @@ def write_report(
     n_days: int,
     checks: list[tuple[str, bool]],
     timings: dict[str, float],
+    models: list[ModelReportRow],
+    n_long: int,
+    n_located: int,
     until: date | None = None,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -140,6 +156,21 @@ def write_report(
                 f"{GAP_LABELS[row.gap_class]}: {row.pairs:,} pairs, "
                 f"{row.breaks:,} breaks, break rate {pct(row.breaks, row.pairs)}\n"
             )
+        f.write("\n")
+
+        f.write("Break rate by bike model and gap class\n")
+        for row in models:
+            f.write(
+                f"{row.bike_model}, {GAP_LABELS[row.gap_class]}: {row.pairs:,} pairs, "
+                f"{row.breaks:,} breaks, break rate {pct(row.breaks, row.pairs)}\n"
+            )
+        f.write("\n")
+
+        f.write(
+            f"Located bike-days after a {LONG_TRIP_REPORT_DAYS}+ day trip: "
+            f"{n_long:,} of {n_located:,} "
+            f"({n_long / n_located * 100:.3f}%)\n"
+        )
         f.write("\n")
 
         f.write("Invariants\n")
@@ -184,6 +215,7 @@ def main(argv: list[str] | None = None) -> None:
     with timed("report", timings):
         report = quality_report(links)
         summary = summarise(trips, links)
+        models = model_report(links)
 
     first, last = trips.select(
         pl.col("start_time").dt.date().min().alias("first"),
@@ -197,9 +229,14 @@ def main(argv: list[str] | None = None) -> None:
         inventory = midnight_inventory(positions)
     with timed("daily_coverage", timings):
         coverage = daily_coverage(positions)
+    with timed("long_trips", timings):
+        n_long = long_trip_bike_days(positions, trips.select(TRIP_SCHEMA.names()))
+        n_located = int(coverage["bikes_located"].sum())
 
     with timed("invariants", timings):
-        checks = check_invariants(summary, links, chains, report, inventory, coverage)
+        checks = check_invariants(
+            summary, links, chains, report, inventory, coverage, trips
+        )
 
     for name, passed in checks:
         print(f"{'PASS' if passed else 'FAIL'}: {name}")
@@ -217,6 +254,9 @@ def main(argv: list[str] | None = None) -> None:
         n_days=len(days),
         checks=checks,
         timings=timings,
+        models=models,
+        n_long=n_long,
+        n_located=n_located,
     )
     print(f"Report written to {report_path}")
 
